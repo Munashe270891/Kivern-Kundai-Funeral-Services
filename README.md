@@ -40,5 +40,53 @@ This is a **front-end prototype**, not a complete policy administration system.
 - A browser may block pop-up windows. Allow pop-ups for the site if WhatsApp or the print document does not open.
 - A successful local save does not mean the business received or approved the application.
 
+## Backend Architecture & Setup (PHP + Supabase + Google Sheets + Gmail)
+
+Online policy applications are processed server-side via `api/submit-application.php` with OWASP security controls (CSRF tokens, `SameSite=Strict` session cookies, origin checks, IP rate limiting, honeypot filtering, server-side price calculation, and strict input validation). Sensitive personal data is **never** stored in browser `localStorage`.
+
+### Folder Layout
+
+- `index.html`, `styles.css`, `script.js` — responsive frontend and form client.
+- `.htaccess` — Apache security headers (`CSP`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`) and direct-access blocks for internal files.
+- `database/schema.sql` — PostgreSQL schema and Row Level Security (RLS) rules for Supabase.
+- `api/config.php` — loads `.env` from outside the web root (`../../.env` by default).
+- `api/security.php` — CSRF, session, origin, rate-limit, and internal error logging helpers.
+- `api/validator.php` — input sanitization and authoritative server-side plan/pricing calculations.
+- `api/supabase.php` — `cURL` REST client inserting applications and dependents with rollback on partial failure.
+- `api/sheets.php` — appends summary rows to Google Sheets with formula-injection escaping.
+- `api/notify.php` — sends masked owner alerts via Gmail SMTP (PHPMailer) or PHP `mail()`.
+- `api/submit-application.php` — public JSON endpoint (`GET` for CSRF token, `POST` to submit).
+
+### 1. Environment File (`.env` Outside Web Root)
+
+Create a `.env` file **two levels above `api/`** (outside `public_html` / `www`) or point `KK_ENV_PATH` to its location:
+
+```env
+APP_ENV=production
+ALLOWED_ORIGINS=[https://your-domain.co.zw](https://your-domain.co.zw)
+KK_STORAGE_DIR=/path/outside/webroot/kk_storage
+IP_HASH_SALT=replace-with-a-random-32-char-secret
+RATE_LIMIT_MAX=10
+RATE_LIMIT_WINDOW_SEC=600
+
+# Supabase (Project Settings -> API)
+SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=your-service-role-secret-key
+
+# Google Sheets Webhook (Apps Script Web App)
+GOOGLE_SHEETS_ENABLED=true
+GOOGLE_SHEETS_WEBHOOK_URL=[https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec](https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec)
+GOOGLE_SHEETS_WEBHOOK_TOKEN=replace-with-a-shared-secret-token
+
+# Owner Gmail Alerts (Use a 16-character Google App Password)
+GMAIL_NOTIFY_ENABLED=true
+OWNER_GMAIL_ADDRESS=owner@gmail.com
+MAIL_FROM_ADDRESS=owner@gmail.com
+MAIL_FROM_NAME="Kivern & Kundai Funeral Services"
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=owner@gmail.com
+SMTP_PASS=xxxx-xxxx-xxxx-xxxx
+
 
 
