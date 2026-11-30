@@ -1,0 +1,79 @@
+# ============================================================================
+# File: .htaccess
+# Project: Kivern & Kundai Funeral Services — Apache Security & Access Rules
+#
+# Purpose:
+#   1. Prevent directory browsing and block web access to dotfiles (.env, .git),
+#      SQL schemas, Composer files, and internal backend helper modules.
+#   2. Apply baseline OWASP HTTP security headers across all responses.
+#   3. Configure a Content-Security-Policy (CSP) compatible with index.html's
+#      Google Fonts, Font Awesome CDN, and inline onclick handlers.
+#
+# Maintainer Guide:
+#   - Once inline `onclick="..."` attributes in index.html are refactored into
+#     addEventListener() calls in script.js, remove `'unsafe-inline'` from
+#     `script-src` for stricter XSS protection.
+#   - Requires Apache `mod_headers` enabled (`a2enmod headers`).
+# ============================================================================
+
+# Disable directory listings across all folders
+Options -Indexes
+
+# ----------------------------------------------------------------------------
+# 1. Block direct HTTP access to sensitive files and internal PHP modules
+# ----------------------------------------------------------------------------
+# Deny all dotfiles (.env, .htaccess, .git, etc.)
+<FilesMatch "^\.">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# Deny direct browser access to SQL, Markdown, JSON/lock, and log files
+<FilesMatch "\.(sql|md|log|bak|sh|json|lock)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# Deny direct HTTP calls to internal PHP libraries (only submit-application.php is public)
+<FilesMatch "^(config|security|validator|supabase|notify|sheets)\.php$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# ----------------------------------------------------------------------------
+# 2. OWASP HTTP Security Headers
+# ----------------------------------------------------------------------------
+<IfModule mod_headers.c>
+    # Prevent MIME-type sniffing
+    Header always set X-Content-Type-Options "nosniff"
+
+    # Block clickjacking by disallowing framing
+    Header always set X-Frame-Options "DENY"
+
+    # Limit referrer leakage on cross-origin navigation
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+
+    # Restrict powerful browser APIs not needed by this site
+    Header always set Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=()"
+
+    # Content-Security-Policy compatible with index.html assets:
+    # - Google Fonts stylesheets (fonts.googleapis.com) & font files (fonts.gstatic.com)
+    # - Font Awesome CSS & webfonts (cdnjs.cloudflare.com)
+    # - Same-origin API calls ('self')
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
+</IfModule>
