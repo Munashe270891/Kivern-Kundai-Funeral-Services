@@ -214,7 +214,7 @@
             <div class="accordion-item">
                 <button class="accordion-header" id="policy-heading-1" type="button"
                         aria-expanded="false" aria-controls="policy-panel-1">
-                    1. Waiting Periods & Commencement <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+1. Waiting Periods & Commencement <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
                 </button>
                 <div class="accordion-content" id="policy-panel-1" role="region"
                      aria-labelledby="policy-heading-1" hidden>
@@ -224,7 +224,7 @@
             <div class="accordion-item">
                 <button class="accordion-header" id="policy-heading-2" type="button"
                         aria-expanded="false" aria-controls="policy-panel-2">
-                    2. Age & Surname Guidelines <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+2. Age & Surname Guidelines <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
                 </button>
                 <div class="accordion-content" id="policy-panel-2" role="region"
                      aria-labelledby="policy-heading-2" hidden>
@@ -234,7 +234,7 @@
             <div class="accordion-item">
                 <button class="accordion-header" id="policy-heading-3" type="button"
                         aria-expanded="false" aria-controls="policy-panel-3">
-                    3. Premium Payments & Grace Periods <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+3. Premium Payments & Grace Periods <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
                 </button>
                 <div class="accordion-content" id="policy-panel-3" role="region"
                      aria-labelledby="policy-heading-3" hidden>
@@ -244,7 +244,7 @@
             <div class="accordion-item">
                 <button class="accordion-header" id="policy-heading-4" type="button"
                         aria-expanded="false" aria-controls="policy-panel-4">
-                    4. Required Claims Documentation <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+4. Required Claims Documentation <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
                 </button>
                 <div class="accordion-content" id="policy-panel-4" role="region"
                      aria-labelledby="policy-heading-4" hidden>
@@ -254,7 +254,7 @@
             <div class="accordion-item">
                 <button class="accordion-header" id="policy-heading-5" type="button"
                         aria-expanded="false" aria-controls="policy-panel-5">
-                    5. General Exclusions <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+5. General Exclusions <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
                 </button>
                 <div class="accordion-content" id="policy-panel-5" role="region"
                      aria-labelledby="policy-heading-5" hidden>
@@ -319,6 +319,16 @@
             <p style="font-size: 0.85rem; color: var(--gray); margin-bottom: 15px;">Kivern & Kundai Funeral Services Member Registration</p>
             
             <form id="policy-application-form">
+                <!--
+                  OWASP Anti-Bot Honeypot Field:
+                  Hidden from human visitors via positioning & aria-hidden; automated
+                  bots that blindly fill all inputs trigger silent server rejection.
+                -->
+                <div style="position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden;" aria-hidden="true">
+                    <label for="form-company-website">Company Website</label>
+                    <input type="text" id="form-company-website" name="company_website" tabindex="-1" autocomplete="off">
+                </div>
+
                 <div class="form-section-title">1. Selected Policy Plan</div>
                 <div class="form-grid">
                     <div class="form-group">
@@ -373,11 +383,17 @@
                 <button type="button" class="btn-add-dep" id="btn-add-dependent"><i class="fa-solid fa-user-plus"></i> Add Dependent</button>
 
                 <div class="form-actions">
-                    <button type="button" class="btn-submit-whatsapp" id="btn-send-whatsapp">
-                        <i class="fa-brands fa-whatsapp"></i> Send Application via WhatsApp
+                    <!-- Primary backend submission (saves to Supabase + alerts owner) -->
+                    <button type="submit" class="btn-submit-local" id="btn-submit-application">
+                        <i class="fa-solid fa-paper-plane"></i> Submit Policy Application
                     </button>
-                    <button type="submit" class="btn-submit-local">
-                        <i class="fa-solid fa-download"></i> Save & Download Application
+                    <button type="button" class="btn-submit-whatsapp" id="btn-send-whatsapp">
+                        <i class="fa-brands fa-whatsapp"></i> Send via WhatsApp
+                    </button>
+                </div>
+                <div style="margin-top: 10px; text-align: center;">
+                    <button type="button" class="btn-add-dep" id="btn-print-application" style="width: 100%; justify-content: center;">
+                        <i class="fa-solid fa-print"></i> Print / Save Copy for Your Records
                     </button>
                 </div>
             </form>
