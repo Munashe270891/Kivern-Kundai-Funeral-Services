@@ -1,6 +1,6 @@
 /**
- * Kivern & Kundai Funeral Services - Frontend Interactivity & Application Engine
- * Step 3: safer document output, reliable validation and calculator/modal sync.
+- Kivern & Kundai Funeral Services - Frontend Interactivity & Application Engine
+- Step 3: safer document output, reliable validation and calculator/modal sync.
  */
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -25,8 +25,8 @@ let previousBodyOverflow = '';
 let toastTimeout = null;
 
 /* ----------------------------------------------------
- * 1. Plan Calculator Logic & Application Estimate Sync
- * ---------------------------------------------------- */
+- 1. Plan Calculator Logic & Application Estimate Sync
+- ---------------------------------------------------- */
 function getCalculatorValues() {
     const planSelect = document.getElementById('plan-select');
     const familyGroups = document.getElementById('family-groups');
@@ -135,8 +135,8 @@ function getRateFromPlanValue(value = '') {
 }
 
 /* ----------------------------------------------------
- * 2. Accordion UI Controls
- * ---------------------------------------------------- */
+- 2. Accordion UI Controls
+- ---------------------------------------------------- */
 function initAccordion() {
     document.querySelectorAll('.accordion-header').forEach(header => {
         const panelId = header.getAttribute('aria-controls');
@@ -169,8 +169,8 @@ function initAccordion() {
 }
 
 /* ----------------------------------------------------
- * 3. Modal Controls & Focus Management
- * ---------------------------------------------------- */
+- 3. Modal Controls & Focus Management
+- ---------------------------------------------------- */
 const appModal = document.getElementById('app-modal');
 const btnCloseModal = document.getElementById('btn-close-modal');
 
@@ -265,8 +265,8 @@ function initModalControls() {
 }
 
 /* ----------------------------------------------------
- * 3a. Mobile Navigation Drawer
- * ---------------------------------------------------- */
+- 3a. Mobile Navigation Drawer
+- ---------------------------------------------------- */
 function initMobileNavigation() {
     const toggle = document.getElementById('nav-toggle');
     const links = document.getElementById('primary-navigation');
@@ -314,8 +314,8 @@ function initMobileNavigation() {
 }
 
 /* ----------------------------------------------------
- * 3b. Smooth Scrolling & Accessible Visibility Defaults
- * ---------------------------------------------------- */
+- 3b. Smooth Scrolling & Accessible Visibility Defaults
+- ---------------------------------------------------- */
 function initSmoothScrolling() {
     const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     document.querySelectorAll('a[href^="#"]').forEach(link => {
@@ -349,8 +349,8 @@ function initAccessibleVisibilityStates() {
 }
 
 /* ----------------------------------------------------
- * 4. Dynamic Dependents Management
- * ---------------------------------------------------- */
+- 4. Dynamic Dependents Management
+- ---------------------------------------------------- */
 function addDependentRow() {
     const container = document.getElementById('dependents-container');
     if (!container) return;
@@ -401,17 +401,136 @@ function removeDependentRow(rowId) {
 }
 
 /* ----------------------------------------------------
- * 5. Form Validation, WhatsApp & Local Save
- * ---------------------------------------------------- */
+- 5. Form Validation, CSRF Backend Submission, WhatsApp & Print
+-    Security note: Applicant PII is NEVER saved in localStorage.
+- ---------------------------------------------------- */
+const API_ENDPOINT = 'api/submit-application.php';
+let cachedCsrfToken = '';
+let lastSubmittedReference = '';
+
+/**
+- Removes any legacy PII key left in localStorage from earlier prototype versions.
+ */
+function purgeLegacyPiiStorage() {
+    try {
+        localStorage.removeItem('kk_funeral_applications');
+    } catch {
+        // Ignore storage access errors in restricted/private browsing modes
+    }
+}
+
+/**
+- Fetches a session-bound CSRF token from the PHP backend before submitting.
+ */
+async function fetchCsrfToken(forceRefresh = false) {
+    if (cachedCsrfToken && !forceRefresh) {
+        return cachedCsrfToken;
+    }
+
+    const response = await fetch(API_ENDPOINT, {
+        method: 'GET',
+        credentials: 'same-origin',
+        headers: { 'Accept': 'application/json' }
+    });
+
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !result?.ok || typeof result.csrf_token !== 'string') {
+        throw new Error(result?.message || 'Unable to initialize a secure session.');
+    }
+
+    cachedCsrfToken = result.csrf_token;
+    return cachedCsrfToken;
+}
+
+/**
+- Submits validated form data to `api/submit-application.php` with CSRF header.
+ */
+async function submitApplicationToBackend(data) {
+    const csrfToken = await fetchCsrfToken();
+
+    const response = await fetch(API_ENDPOINT, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-CSRF-Token': csrfToken
+        },
+        body: JSON.stringify({
+            csrf_token: csrfToken,
+            company_website: data.honeypot,
+            plan: data.plan,
+            paymentMode: data.paymentMode,
+            familyUnits: data.estimate.units,
+            surname: data.surname,
+            firstname: data.firstname,
+            nationalId: data.nationalId,
+            dob: data.dob,
+            phone: data.phone,
+            address: data.address,
+            dependents: data.dependents
+        })
+    });
+
+    const result = await response.json().catch(() => null);
+
+    // If the PHP session expired, refresh the CSRF token once and retry
+    if (response.status === 403 && result?.message?.toLowerCase().includes('session')) {
+        const freshToken = await fetchCsrfToken(true);
+        const retryResponse = await fetch(API_ENDPOINT, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-Token': freshToken
+            },
+            body: JSON.stringify({
+                csrf_token: freshToken,
+                company_website: data.honeypot,
+                plan: data.plan,
+                paymentMode: data.paymentMode,
+                familyUnits: data.estimate.units,
+                surname: data.surname,
+                firstname: data.firstname,
+                nationalId: data.nationalId,
+                dob: data.dob,
+                phone: data.phone,
+                address: data.address,
+                dependents: data.dependents
+            })
+        });
+        const retryResult = await retryResponse.json().catch(() => null);
+        if (!retryResponse.ok || !retryResult?.ok) {
+            throw new Error(retryResult?.errors?.[0] || retryResult?.message || 'Submission failed.');
+        }
+        return retryResult;
+    }
+
+    if (!response.ok || !result?.ok) {
+        const firstValidationError = Array.isArray(result?.errors) && result.errors.length
+            ? result.errors[0]
+            : null;
+        throw new Error(firstValidationError || result?.message || 'Unable to submit application.');
+    }
+
+    return result;
+}
+
 function initFormHandlers() {
+    purgeLegacyPiiStorage();
+
     const btnAddDep = document.getElementById('btn-add-dependent');
     const form = document.getElementById('policy-application-form');
+    const btnSubmit = document.getElementById('btn-submit-application');
     const btnWhatsApp = document.getElementById('btn-send-whatsapp');
+    const btnPrint = document.getElementById('btn-print-application');
 
     btnAddDep?.addEventListener('click', addDependentRow);
 
-    // Required text fields (including dynamically-added dependents) must contain
-    // non-whitespace content. Delegation keeps validation working for new rows.
+    // Pre-warm CSRF session token quietly when the page loads
+    fetchCsrfToken().catch(() => { /* Will retry on submit */ });
+
     const touchedTrimmedFields = new WeakSet();
     const isTrimmedRequiredField = input =>
         input instanceof HTMLInputElement &&
@@ -448,10 +567,48 @@ function initFormHandlers() {
         if (button) removeDependentRow(button.dataset.removeDependent);
     });
 
-    btnWhatsApp?.addEventListener('click', () => {
-        if (!form) return;
+    // 1. Primary Action: Submit online to PHP/Supabase backend
+    form?.addEventListener('submit', async event => {
+        event.preventDefault();
         if (!form.reportValidity()) return;
+
         const data = collectFormData();
+        if (btnSubmit) {
+            btnSubmit.disabled = true;
+            btnSubmit.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Submitting...';
+        }
+
+        try {
+            const result = await submitApplicationToBackend(data);
+            lastSubmittedReference = result.reference_code || '';
+            data.referenceCode = lastSubmittedReference;
+
+            closeApplicationModal();
+            form.reset();
+            const depContainer = document.getElementById('dependents-container');
+            if (depContainer) depContainer.innerHTML = '';
+
+            showToast(
+                lastSubmittedReference
+                    ? `Application submitted! Reference ID: ${lastSubmittedReference}`
+                    : 'Application submitted successfully!'
+            );
+        } catch (error) {
+            showToast(error.message || 'Could not submit application. Please try again.');
+        } finally {
+            if (btnSubmit) {
+                btnSubmit.disabled = false;
+                btnSubmit.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Submit Policy Application';
+            }
+        }
+    });
+
+    // 2. Secondary Action: Prepare prefilled WhatsApp message (no localStorage PII)
+    btnWhatsApp?.addEventListener('click', () => {
+        if (!form || !form.reportValidity()) return;
+        const data = collectFormData();
+        data.referenceCode = lastSubmittedReference;
+
         const message = buildWhatsAppMessage(data);
         const whatsappUrl = `https://wa.me/263772128153?text=${encodeURIComponent(message)}`;
         const openedWindow = window.open(whatsappUrl, '_blank');
@@ -459,35 +616,29 @@ function initFormHandlers() {
             showToast('Your browser blocked the WhatsApp window. Allow pop-ups and try again.');
             return;
         }
-        // Prevent the opened tab from controlling this page.
-        try { openedWindow.opener = null; } catch { /* Some browsers restrict opener access. */ }
-        const saved = saveApplicationLocally(data);
-        closeApplicationModal();
-        showToast(saved
-            ? 'Application prepared for WhatsApp. Please review and send it there.'
-            : 'WhatsApp was opened, but this browser could not save a local copy.');
+        try { openedWindow.opener = null; } catch { /* Ignore cross-origin opener restriction */ }
+        showToast('Application prepared for WhatsApp. Please review and send it there.');
     });
 
-    form?.addEventListener('submit', event => {
-        event.preventDefault();
-        if (!form.reportValidity()) return;
+    // 3. Tertiary Action: Print / Save PDF copy for applicant's own records
+    btnPrint?.addEventListener('click', () => {
+        if (!form || !form.reportValidity()) return;
         const data = collectFormData();
+        data.referenceCode = lastSubmittedReference;
+
         const printWindow = generateApplicationDocument(data);
         if (!printWindow) {
             showToast('The print window was blocked. Allow pop-ups, then try again.');
             return;
         }
-        const saved = saveApplicationLocally(data);
-        closeApplicationModal();
-        showToast(saved
-            ? 'Application prepared for printing.'
-            : 'Print document prepared, but this browser could not save a local copy.');
+        showToast('Printable registration document opened.');
     });
 }
 
 function buildWhatsAppMessage(data) {
     let message = '*KIVERN & KUNDAI POLICY APPLICATION*\n';
     message += '------------------------------------\n';
+    if (data.referenceCode) message += `*Reference ID:* ${data.referenceCode}\n`;
     message += `*Plan Selected:* ${data.plan}\n`;
     message += `*Estimated Monthly Premium:* $${data.estimate.total.toFixed(2)} USD\n`;
     message += `*Family Units:* ${data.estimate.units} (${data.estimate.members} members)\n`;
@@ -519,6 +670,7 @@ function collectFormData() {
     const estimate = calculateEstimate(getRateFromPlanValue(plan), applicationEstimateUnits);
 
     return {
+        honeypot: document.getElementById('form-company-website')?.value || '',
         plan,
         paymentMode: document.getElementById('form-payment-mode')?.value || '',
         surname: document.getElementById('form-surname')?.value.trim() || '',
@@ -533,22 +685,9 @@ function collectFormData() {
     };
 }
 
-function saveApplicationLocally(applicationData) {
-    try {
-        const existing = JSON.parse(localStorage.getItem('kk_funeral_applications') || '[]');
-        if (!Array.isArray(existing)) throw new Error('Stored application data is not a list.');
-        existing.push(applicationData);
-        localStorage.setItem('kk_funeral_applications', JSON.stringify(existing));
-        return true;
-    } catch (error) {
-        console.error('Unable to save the application in this browser:', error);
-        return false;
-    }
-}
-
 /* ----------------------------------------------------
- * 6. Printable Registration Document (escape all user values)
- * ---------------------------------------------------- */
+- 6. Printable Registration Document (escape all user values)
+- ---------------------------------------------------- */
 function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, character => ({
         '&': '&amp;',
@@ -595,6 +734,7 @@ function generateApplicationDocument(data) {
     <h1>Kivern &amp; Kundai Funeral Services</h1>
     <h2>Official Registration Document</h2>
     <hr>
+    ${data.referenceCode ? `<p><strong>Application Reference ID:</strong> ${safe(data.referenceCode)}</p>` : ''}
     <p><strong>Plan Selected:</strong> ${safe(data.plan)}</p>
     <p><strong>Estimated Monthly Premium:</strong> $${Number(data.estimate.total).toFixed(2)} USD</p>
     <p><strong>Family Units / Covered Members:</strong> ${Number(data.estimate.units)} / ${Number(data.estimate.members)}</p>
@@ -633,8 +773,8 @@ function generateApplicationDocument(data) {
 }
 
 /* ----------------------------------------------------
- * 7. Toast Notifications
- * ---------------------------------------------------- */
+- 7. Toast Notifications
+- ---------------------------------------------------- */
 function showToast(message) {
     const toast = document.getElementById('toast');
     if (!toast) return;
