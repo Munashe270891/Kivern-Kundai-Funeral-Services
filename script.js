@@ -733,8 +733,8 @@ function generateApplicationDocument(data) {
 <body>
     <h1>Kivern &amp; Kundai Funeral Services</h1>
     <h2>Official Registration Document</h2>
+    ${data.referenceCode ? `<p><strong>Reference ID:</strong> ${safe(data.referenceCode)}</p>` : ''}
     <hr>
-    ${data.referenceCode ? `<p><strong>Application Reference ID:</strong> ${safe(data.referenceCode)}</p>` : ''}
     <p><strong>Plan Selected:</strong> ${safe(data.plan)}</p>
     <p><strong>Estimated Monthly Premium:</strong> $${Number(data.estimate.total).toFixed(2)} USD</p>
     <p><strong>Family Units / Covered Members:</strong> ${Number(data.estimate.units)} / ${Number(data.estimate.members)}</p>
